@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RLVB · Evidence Lab</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172b30;--muted:#566971;--line:#dbe2e0;--sea:#006c59;--mint:#dff5eb;--purple:#6650b5}
+body{margin:0;background:#f4f6f3;color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap{max-width:1120px;padding:0 26px;margin:auto}
+nav,.flex,.row,.controls,.actions{display:flex;align-items:center;gap:12px}
+nav{min-height:78px;gap:30px}
+.brand{font-size:20px;letter-spacing:-.6px;font-weight:740;display:flex;gap:10px;align-items:center;margin-right:auto}
+.brand svg{width:34px}
+button,select,a{font:inherit;font-weight:600;font-size:14px;color:var(--ink);border:1px solid #ccd7d4;border-radius:9px;padding:10px 15px;cursor:pointer;background:white;text-decoration:none}
+button:hover:not(:disabled),a:hover{border-color:var(--sea);color:var(--sea);background:#edf9f4}
+:disabled{cursor:default}
+nav button{border:0;background:none;color:var(--muted);padding:9px}
+nav .on{color:var(--sea);background:var(--mint)}
+main{padding-bottom:46px}
+.controls{justify-content:space-between;margin:32px 0 22px;flex-wrap:wrap}
+.actions{flex-wrap:wrap}
+label,.tag{font-weight:690;font-size:11px;letter-spacing:1.35px;text-transform:uppercase;color:var(--muted)}
+select{margin-left:7px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(25px,3.5vw,35px);letter-spacing:-1.25px;line-height:1.2;margin:6px 0 10px}
+h2{font-size:20px;letter-spacing:-.45px}
+h3{font-size:16px}
+p,small{color:var(--muted)}
+.grid{display:grid;grid-template-columns:1.55fr 1fr;align-items:start;gap:20px}
+.panel{background:white;border:1px solid var(--line);border-radius:17px;padding:25px;box-shadow:0 3px 6px #20352f04}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0 25px}
+.tile{padding:0 0 10px;overflow:hidden;position:relative;border-color:var(--line);font-size:14px;cursor:default}
+.tile:not(:disabled){cursor:pointer}
+.tile svg{display:block;width:100%;margin:0 0 9px}
+.tile .id{position:absolute;top:6px;left:7px;font:bold 12px monospace;background:#ffffffcf;border-radius:5px;padding:3px 6px}
+.tile.out{filter:grayscale(1);opacity:.42}
+.tile.win{box-shadow:0 0 0 2px var(--sea)}
+.row{border-top:1px solid var(--line);padding:12px 0;justify-content:space-between}
+.row:last-child{padding-bottom:0}
+.row span{font-size:13px;color:var(--muted)}
+.row button{font-size:13px;padding:7px 13px;min-width:77px}
+.row button:disabled{background:#edf2ef;border-color:transparent}
+.row button.yes{color:var(--sea);background:var(--mint)}
+.split{justify-content:space-between;margin-bottom:12px}
+aside .tag,.kicker{color:var(--sea)}
+aside select{margin:0;width:100%;padding:11px}
+.readout{background:#f2f4f8;border-radius:11px;margin:18px 0;padding:17px}
+.readout strong{display:block;font-size:18px;line-height:1.35;margin:4px 0 14px}
+.readout strong:last-child{margin-bottom:0}
+.primary{display:block;background:var(--sea);color:white;width:100%;border:0;font-size:15px;padding:13px}
+.primary:disabled{background:#9aa8ab}
+.log{margin:18px 0 0;padding:0;font-size:14px;list-style:none}
+.log li{border-top:1px solid var(--line);padding:11px 0}
+.log small{display:block;margin-top:3px}
+.hint{margin:12px 0 0;font-size:13px}
+.truth{color:var(--sea);font-weight:650}
+.result{background:var(--mint)}
+#results{margin-top:32px}
+#results .panel{margin:18px 0}
+.chart{width:100%;max-height:310px;display:block}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+td,th{padding:12px 8px;border-bottom:1px solid var(--line)}
+td:first-child,th:first-child{text-align:left}
+th{color:var(--muted);font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.wrap{padding:0 16px}nav{gap:7px;flex-wrap:wrap;padding:12px 0}nav a{font-size:12px}.controls{margin:18px 0}.panel{padding:18px}.actions{gap:9px}.brand{font-size:17px}.row{gap:6px}.tiles{gap:6px}.tile{font-size:12px}.chart{min-width:600px}}
+@media(max-width:540px){.brand{width:100%}nav a{margin-left:auto}select,button,a{font-size:13px;padding:9px}.tiles .id{left:2px;top:2px;font-size:10px;padding:1px 4px}.row span{font-size:12px}.row h3{font-size:14px}.row button{min-width:64px}}
+
+body{font-size:1rem}
+select{appearance:none;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23172b30' stroke-width='1.8' fill='none'/%3E%3C/svg%3E") right .7rem center no-repeat!important;padding-right:2.25rem!important}
+label,.tag{font-size:.875rem;letter-spacing:.6px}
+label[for=seed]{display:block;margin:12px 0 5px}
+button,select,a,nav a,.row span,.hint,.small,.row button,td,th,.num{font-size:.875rem}
+:focus-visible{outline:3px solid #6650b5;outline-offset:3px}
+nav a:hover{background:#e1f6ed}
+@media(max-width:540px){nav{gap:6px}nav a{margin:0;font-size:.875rem;padding:7px 10px}.tile{font-size:.8rem}.wrap{padding:0 12px}aside .tag,.kicker{font-size:.8rem}.actions{gap:6px}.row{gap:8px}.row span{font-size:.82rem}}
+</style>
+<header><div class="wrap"><nav>
+<div class="brand"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#006c59"/><g fill="none" stroke="#aff2cf" stroke-width="2.6"><circle cx="15" cy="18" r="9"/><circle cx="22" cy="18" r="7"/></g><circle cx="18" cy="18" r="3" fill="white"/></svg>RLVB · Evidence Lab</div>
+<a id="study" href="/results/">T4 results</a><a href="/cpu/">CPU results</a><a href="/report.pdf">Report</a><a href="/present/">Present</a>
+</nav></div></header>
+<div class="wrap"><main>
+<section id="game">
+<div class="controls"><div class="actions"><label for="task">Task</label><select id="task"></select></div>
+<div class="actions"><button id="replay">Restart case</button><button id="fresh">New case</button></div></div>
+<div class="grid">
+<article class="panel"><div class="tag kicker" id="count"></div>
+<h1 id="title"></h1><p id="intro"></p><div class="tiles" id="cards"></div>
+<div class="flex split"><h2>Evidence</h2><button id="toggle">Show exact belief</button></div>
+<div id="probes"></div><p class="hint truth" id="exact"></p>
+</article>
+<aside class="panel"><div class="flex split"><h2>Live inference</h2><span class="tag" id="turn"></span></div>
+<select id="mode" aria-label="Decision maker">
+<option value="grpo_line">GRPO + belief</option><option value="grpo">GRPO</option><option value="em_line">EM + belief</option><option value="em">EM</option><option value="reinforce">REINFORCE</option><option value="untrained">Untrained</option><option value="human">Play yourself</option></select>
+<label for="seed">Training seed</label><select id="seed"><option>7</option><option>17</option><option>27</option><option>37</option><option>47</option></select><p id="about" class="hint"></p>
+<div aria-live="polite" id="plan" class="readout"></div>
+<button id="go" class="primary">Take next step</button>
+<p class="hint" id="explain"></p><ol class="log" id="log"></ol>
+</aside>
+</div></section>
+</main></div>
+<script>
+const data={"tasks": [{"name": "Midnight radio", "question": "Which station sent the transmission?", "suspects": ["Aurora", "Birch", "Cobalt", "Delta"], "tests": ["Short wave", "Pulse pair", "High pitch", "Echo"], "positive": [3, 5, 9, 8]}, {"name": "Lost parcel", "question": "Where did the sorting line send the parcel?", "suspects": ["Arches", "Brook", "Cliff", "Dunes"], "tests": ["North belt", "Blue gate", "Fast lane", "Lift used"], "positive": [7, 6, 2, 9]}, {"name": "Greenhouse", "question": "Which room has the open skylight?", "suspects": ["Atrium", "Bamboo", "Citrus", "Dahlia"], "tests": ["West draft", "Wet sill", "Cool floor", "Loose latch"], "positive": [4, 1, 8, 2]}]};
+const el=id=>document.getElementById(id);
+let revision=0;
+const detail={"untrained": "The initial Transformer before training.", "reinforce": "Only the final outcome and number of probes affect the reward.", "em": "The teacher scores each action. The agent also states a belief.", "em_line": "The teacher scores each action and the stated belief.", "grpo": "The teacher scores each action. The agent also states a belief.", "grpo_line": "The teacher scores each action and the stated belief."};
+let task=0, secret=2, mode='grpo_line', h, steps, answer, showTruth=false, selected=-1, next;
+function options(items){return items.map((x,i)=>`<option value="${i}">${x}</option>`).join('')}
+el('task').innerHTML=options(data.tasks.map(t=>t.name));
+function art(i){
+ const [sky,land,ink]=[['#cfefe3','#8ecbb1','#0c625b'],['#fce6be','#e9bc71','#94582a'],['#d5e8fc','#90b6e0','#285484'],['#e6def9','#b7a5e2','#624c91']][i];
+ const image=[
+ `<path d="M46 85L65 27L84 85M52 64H78L47 82H83L53 64M57 51H73M65 28V18" fill="none"/>
+ <circle cx="65" cy="21" r="4"/><path d="M55 12Q46 21 55 30M75 12Q84 21 75 30M48 6Q33 21 48 36M82 6Q97 21 82 36" fill="none"/>`,
+ `<path d="M29 43L65 19L101 43V84H29Z" fill="#fff8ed"/><path d="M22 46L65 16L108 46" fill="none"/><path d="M44 55H86V84H44Z" fill="${land}"/><path d="M44 63H86M44 72H86"/><circle cx="65" cy="38" r="5"/>`,
+ `<path d="M24 85V46L65 17L106 46V85Z" fill="#ffffff70"/><path d="M24 46H106M48 85V46L65 17L82 46V85M65 85V46" fill="none"/><path d="M65 81Q38 78 40 57Q60 61 65 81Q70 57 92 55Q91 75 65 81" fill="${land}"/>`][task];
+ return `<svg viewBox="0 0 130 101" aria-hidden="true"><rect width="130" height="105" fill="${sky}"/><circle cx="${105-i*6}" cy="26" r="14" fill="#fff9dc"/><path d="M0 74Q50 ${38+i*8} 130 72V104H0Z" fill="${land}"/><path d="M0 88Q70 64 130 87V108H0Z" fill="${ink}" opacity=".22"/><g stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="${ink}">${image}<path d="M17 85H113"/></g></svg>`
+}
+function reset(fresh=false){
+ if(fresh)secret=(secret+1+Math.floor(Math.random()*3))%4;
+ h=[0,0,0,0];steps=[];answer=-1;selected=-1;render()
+}
+function act(a){
+ if(answer>=0)return;
+ const c=data.tasks[task], before=mode==='human'?'Your move':'Possible: '+list(next[0]);
+ if(a<4){if(h[a])return; h[a]=(c.positive[a]&(1<<secret))?1:-1}
+ else answer=a-4;
+ steps.push([before,a<4?c.tests[a]+' → '+(h[a]>0?'Yes':'No'):'Answer → '+c.suspects[a-4]]);
+ render()
+}
+function list(mask){return data.tasks[task].suspects.filter((_,i)=>mask&(1<<i)).join(', ')}
+async function render(){
+ const ticket=++revision;
+ const c=data.tasks[task], done=answer>=0, human=mode==='human';
+ const truth=h.reduce((m,x,i)=>x===0?m:m&(x===1?c.positive[i]:15^c.positive[i]),15);
+ el('count').textContent='Case '+(task+1)+' / 3   ·   '+c.name;
+ el('title').textContent=c.question;
+ el('intro').textContent='Watch an agent gather evidence, or choose “Play yourself” to solve the case. Each probe returns yes or no.';
+ el('cards').innerHTML=c.suspects.map((name,i)=>`<button class="tile ${(showTruth&&!(truth&(1<<i)))?'out':''} ${(done?secret:selected)===i?'win':''}" ${human&&!done?'':'disabled'}><span class="id">${'ABCD'[i]}</span>${art(i)}${name}</button>`).join('');
+ document.querySelectorAll('.tile').forEach((b,i)=>b.onclick=()=>{selected=i;render()});
+ el('probes').innerHTML=c.tests.map((name,i)=>`<div class="row"><div><h3>${name}</h3><span>Yes for ${list(c.positive[i])}</span></div><button class="${h[i]>0?'yes':''}" ${done||h[i]||!human?'disabled':''}>${h[i]?(h[i]>0?'Yes':'No'):human?'Probe':'Unread'}</button></div>`).join('');
+ document.querySelectorAll('.row button').forEach((b,i)=>b.onclick=()=>{selected=-1;act(i)});
+ el('toggle').textContent=showTruth?'Hide exact belief':'Show exact belief';
+ el('exact').textContent=showTruth?'Consistent with all signals · '+list(truth):'';
+ document.querySelector('aside h2').textContent=human?'Your decision':'Live inference';
+ el('turn').textContent=done?'Finished':'Turn '+(steps.length+1);
+ el('about').textContent=detail[mode];el('seed').hidden=human;document.querySelector('label[for=seed]').hidden=human;
+ const plan=el('plan'), go=el('go');
+ go.disabled=false;plan.className='readout';
+ if(done){
+   plan.classList.add('result');
+   plan.innerHTML=`<span class="tag">${answer===secret?'Correct':'Incorrect'} · ${steps.length-1} probes</span><strong>The answer was ${c.suspects[secret]}.</strong><p>${truth&(truth-1)?'Several answers were still possible.':'The evidence identified one answer.'}</p>`;
+   go.textContent='New case';go.onclick=()=>reset(true)
+ }else if(human){
+   plan.textContent=selected<0?'Probe a signal or select a candidate.':'Your selection · '+c.suspects[selected];
+   go.disabled=selected<0;go.textContent='Confirm answer';go.onclick=()=>act(4+selected)
+ }else{
+   go.disabled=true;go.onclick=null;go.textContent='Computing decision…';
+   plan.textContent='Running the Transformer…';
+   el('explain').textContent='';
+   let prediction;
+   try {
+     const response=await fetch('/api/predict',{method:'POST',headers:{'content-type':'application/json'},
+       body:JSON.stringify({method:mode,seed:Number(el('seed').value),layout:c.positive,history:h}),
+       signal:AbortSignal.timeout(15000)});
+     if(!response.ok)throw new Error('Prediction failed');
+     prediction=await response.json();
+   } catch(error) {
+     if(ticket!==revision)return;
+     plan.textContent='The model could not be reached. Retry with the same evidence.';
+     go.disabled=false;go.textContent='Retry prediction';go.onclick=render;return;
+   }
+   if(ticket!==revision)return;
+   next=[prediction.belief,prediction.action];go.disabled=false;
+   const [belief,a]=next;
+   plan.innerHTML=`<span class="tag">Predicted belief</span><strong>${list(belief)}</strong><span class="tag">Next action</span><strong>${a<4?'Probe · '+c.tests[a]:'Answer · '+c.suspects[a-4]}</strong><div class="hint">Model probability for this action given its belief · ${(prediction.actionProbability*100).toFixed(1)}%</div>`;
+   go.textContent=a<4?'Run probe':'Submit answer';go.onclick=()=>act(a)
+ }
+ el('explain').textContent=human?'Switching agents restarts the same case.':'The server runs the selected Transformer on the signals shown here. Switch agents to compare the same case.';
+ el('log').innerHTML=steps.map(([b,a],i)=>`<li><strong>${i+1}. ${a}</strong><small>${b}</small></li>`).join('')
+}
+el('task').onchange=e=>{task=+e.target.value;reset(true)};
+el('seed').onchange=()=>reset();
+el('mode').onchange=e=>{mode=e.target.value;reset()};
+el('fresh').onclick=()=>reset(true);el('replay').onclick=()=>reset();
+el('toggle').onclick=()=>{showTruth=!showTruth;render()};
+reset();
+</script>
+</html>

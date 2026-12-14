@@ -1,5 +1,7 @@
 # RLVB · Research and evidence lab
 
+[Live model demo](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/) · [Prediction API](deployment/README.md) · [T4 results](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/results/)
+
 **Tesla T4 results** — See [GPU_RESULTS.md](GPU_RESULTS.md), [the report](gpu_results/report.pdf) and [the interactive GPU study](gpu_results/index.html). The original CPU experiment is preserved below.
 
 ## Start with the transfer study
