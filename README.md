@@ -1,43 +1,152 @@
-# RLVB · Research and evidence lab
+# RLVB Evidence Lab
 
-[Live model demo](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/) · [Prediction API](deployment/README.md) · [T4 results](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/results/)
+**Can an agent give the right answer while misreading the evidence?** This project uses reinforcement learning with verifiable beliefs (RLVB) to study when an agent should gather more information, when it should answer, and whether it can accurately report what it knows.
 
-**Tesla T4 results** — See [GPU_RESULTS.md](GPU_RESULTS.md), [the report](gpu_results/report.pdf) and [the interactive GPU study](gpu_results/index.html). The original CPU experiment is preserved below.
+[Try the live demo](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/) · [Explore the results](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/results/) · [Read the report](gpu_results/report.pdf) · [Colab notebook](RLVB_GPU.ipynb) · [Use the prediction API](deployment/README.md)
 
-## Start with the transfer study
+On held-out tasks, **GRPO answered correctly in 99.96% of clean episodes but reported the exact set of possible answers on only 18.69% of turns**. Rewarding the belief report raised that agreement to **99.86%**, while answer accuracy stayed at **99.90%**.
 
-Open **study_results/index.html** for the five-seed CPU results, or read [RESEARCH.md](RESEARCH.md) for the design, limitations and GPU instructions. **RLVB_GPU.ipynb** is a standalone Colab notebook with strict CUDA checks. The optional research package adds PyTorch and needs requirements-study.txt. The original NumPy playground remains available below.
+## Why verify beliefs?
 
-## Three-task playground
+A final reward can give a lucky guess the same credit as a well-supported answer. To tell the difference, the simulator tracks which candidates remain possible after each observation. This gives the teacher a verifiable reference for evaluating the agent’s stated belief and its next action.
 
-An original CPU implementation of reinforcement learning with verifiable beliefs. A small neural agent learns to gather evidence, state which candidates remain possible, and decide when to answer. The only dependency is NumPy. The project includes three original tasks, two training objectives, an exact evaluator, and an interactive demo.
+Consider **Midnight Radio**, where one of four stations sent a transmission. Each probe returns yes or no.
 
-## Try it first
+| Evidence so far | Stations still possible | What the evidence supports |
+| --- | --- | --- |
+| No readings | Aurora, Birch, Cobalt, Delta | Gather a signal. |
+| Pulse pair returns yes | Aurora, Cobalt | Either station could have sent it. Probe again. |
+| Short wave then returns no | Cobalt | Answer Cobalt. |
 
-Open **runs/index.html** in a browser. The page works offline with the bundled predictions. If your browser restricts local files, run `python serve.py` from the project directory and visit http://127.0.0.1:3000. Use the local server only with your own project files. Its download button bundles the source and the contents of the default runs folder.
+If the agent guesses Cobalt after the first probe, it might be right. The teacher can still identify that the agent answered too early.
 
-1. Start with Midnight radio and choose **RLVB · EM**. Run a probe. Toggle **Show exact belief** to compare the agent's statement with the evidence.
-2. Switch to **RLVB · GRPO** or **Untrained agent**. Switching resets the evidence while preserving the secret. **New case** chooses a different secret.
-3. Choose **Play yourself**. Each probe lists the candidates that would return yes. Click a candidate to select it and confirm to end the case.
-4. Open **Results** to explore the training curves and the metrics for each task.
+## Features
 
-The demo takes the most likely belief, then the most likely action conditional on it. The exported page embeds these two choices for every reachable history. The Results view evaluates the full stochastic policy, so greedy playback can differ.
+- **Interactive tasks.** Play Midnight Radio, Lost Parcel, or Greenhouse yourself. Switch agents to replay the same case and compare their decisions.
+- **Live model inference.** Choose from six policies and five training seeds. The server evaluates a trained Transformer or its untrained control on each turn. The hidden answer stays in the browser.
+- **Controlled experiments.** Compare a terminal-reward baseline with two RLVB learners, each trained with and without a direct reward for reporting beliefs.
+- **Transfer and noise tests.** Evaluate unfamiliar sensor layouts and flip 10% of sensor readings to measure how performance changes.
+- **Reproducible results.** Inspect checkpoints, per-seed metrics, training curves, paired bootstrap intervals, and an [interactive presentation](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/present/).
 
-## Build and reproduce
+## Architecture
 
-Use Python 3.10 or newer. The bundled results were generated with Python 3.12.14 and NumPy 2.3.5. Run commands from the directory containing this README.
+The [PyTorch policy](study/policy.py) is a **9,032-parameter Transformer** trained from scratch. Each candidate becomes one token with eight features. Four describe the signals that candidate would produce, and four compare those predictions with the readings so far.
+
+```mermaid
+flowchart TD
+    I["Sensor layout and observed signals"] --> T["Transformer encoder · 4 candidate tokens"]
+    T --> B["Belief head · 15 nonempty candidate sets"]
+    T --> A["Action head · 4 probes and 4 answers"]
+    B -->|Selected set| A
+    A -->|Probe| O["Observe a new signal"]
+    O --> I
+    A -->|Answer| F["End episode"]
+    I -.-> P["Training only · Bayesian teacher"]
+    P -.-> R["Score the action and optionally the belief"]
+    B -.-> R
+    A -.-> R
+    R -.-> U["GRPO or EM updates the policy"]
+```
+
+The encoder uses one layer with four attention heads, a width of 32, and a 64-unit feedforward network. The action head uses the selected belief set to score answers and masks probes that have already been used. The agent can take up to four probes before it must answer.
+
+**During training**, the [teacher](study/tasks.py) computes the exact posterior from the sensor rules and observations. It looks ahead to estimate whether another probe is worth its cost. The teacher scores the agent’s move using the evidence available at that turn.
+
+**During live inference**, the [server](deployment/inference.mjs) runs the T4-trained weights on CPU. It chooses the most likely belief set, then the most likely action given that set. It receives neither the hidden answer nor the teacher’s posterior. The research evaluator instead averages over the policy’s full probability distribution.
+
+## How the agents learn
+
+| Method | Training signal | How it updates the policy |
+| --- | --- | --- |
+| REINFORCE | Whether the final answer was correct, discounted by the number of probes | Applies the episode’s advantage to its sampled turns. |
+| GRPO | The teacher’s score for each turn | Compares each sampled turn with alternatives from the same history and clips the policy update. |
+| EM | The same per-turn teacher score | Gives higher-scoring turns more weight when fitting the policy. |
+
+For both **group relative policy optimization (GRPO)** and **expectation maximization (EM)**, the agent samples 24 possible turns at each visited history. Every turn includes a belief and an action. The **+ belief** variants also score the decision implied by the stated set and penalize missing or unsupported candidates. Comparing each learner with its own variant isolates the effect of that extra reward.
+
+## Results on unseen task families
+
+The [Tesla T4 study](gpu_results/manifest.json) used five training methods and five random seeds, giving 25 trained models and five untrained controls. Each training run used 120 phases of 96 episodes. All methods trained on the same 32 clean layouts.
+
+A *balanced probe* splits four candidates into two pairs. Training layouts had one or two balanced probes. The main test used 16 layouts with none and 16 with three. An additional 16 new layouts with familiar probe counts are reported separately in the dashboard.
+
+| Policy | Clean accuracy | Noisy accuracy | Exact belief, clean | Mean probes, clean | Discounted success, clean |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Untrained | 25.49% | 25.39% | 5.99% | 0.83 | 0.2306 |
+| REINFORCE | 95.40% | 77.20% | 14.47% | 2.42 | 0.7008 |
+| GRPO | **99.96%** | 79.86% | 18.69% | 2.21 | **0.7566** |
+| GRPO + belief | 99.90% | **79.93%** | **99.86%** | 2.22 | 0.7556 |
+| EM | 99.77% | 79.75% | 10.07% | 2.22 | 0.7539 |
+| EM + belief | 99.61% | 79.71% | 99.35% | 2.21 | 0.7532 |
+
+**Accuracy** measures correct answers per episode. **Exact belief** measures the share of turns where the stated set matches every candidate still supported by the evidence. **Discounted success** gives a correct answer `0.88 ^ number_of_probes` and an incorrect answer zero. It rewards gathering enough evidence without wasting probes.
+
+![Clean held-out accuracy and exact belief agreement for REINFORCE, GRPO, and EM with and without belief rewards](gpu_results/figures/belief.png)
+
+- **Evidence gathering.** GRPO used 2.21 probes on average versus 2.42 for REINFORCE. Its discounted success improved by 0.0558, with a paired 95% bootstrap interval of 0.0529 to 0.0578.
+- **Belief reporting.** Adding the belief reward to GRPO improved exact agreement by 81.17 percentage points. Clean answer accuracy changed by −0.06 percentage points.
+- **Robustness.** When each signal independently flipped with 10% probability, GRPO accuracy fell to 79.86%. Under noise every candidate retains some probability, so the evaluator measures belief distribution error instead of exact set agreement.
+
+These are averages across five seeds on fixed four-candidate tasks. The intervals describe variation across seeds. The experiments do not establish transfer to larger environments or language models. The methods share an episode budget but differ in teacher supervision and optimizer steps.
+
+[Per-seed data](gpu_results/metrics.csv) · [Paired comparisons](gpu_results/summary.csv) · [CPU and GPU comparison](gpu_results/comparison.csv) · [Training curves](gpu_results/figures/training.png) · [Verification notes](GPU_RESULTS.md)
+
+## Run the project
+
+### Explore saved results without training
+
+From the repository root, start the local server with Python 3.11 or 3.12.
+
+```sh
+python serve.py
+```
+
+Open [the study dashboard](http://127.0.0.1:3000/gpu) or [checkpoint playback](http://127.0.0.1:3000/gpu/play). Local playback uses saved decisions. The [public lab](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/) runs inference on each request.
+
+### Verify checkpoints or train a new Transformer
+
+For [Google Colab](https://colab.research.google.com/), download [RLVB_GPU.ipynb](RLVB_GPU.ipynb) and select **File → Upload notebook**. Choose a GPU runtime and run all cells. For local CUDA training, install the [PyTorch build for your system](https://pytorch.org/get-started/locally/) inside the virtual environment before installing the study requirements.
 
 ```sh
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m unittest discover -s tests -v
-python -m rlvb all --out experiment
+python -m pip install -r requirements-study.txt
+python -m unittest study.test_study -v
+python -m study.audit gpu_results
 ```
 
-On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Open `experiment/index.html` after training. The default output folder is `runs`. Choose a new folder to keep previous results. No API keys, GPUs, external model weights, or dataset downloads are required.
+On Windows PowerShell, activate the environment with `.venv\Scripts\Activate.ps1`. The audit reloads all 30 T4 checkpoints on CPU and checks their metrics against the saved results.
 
-For separate steps, run these commands in order.
+```sh
+python -m study.run --device cpu --out experiment
+python -m study.dashboard experiment
+```
+
+Open `experiment/index.html` after training. For a GPU run, use `--device cuda --out gpu_run` and pass `gpu_run` to the dashboard command. Choose a fresh output directory for each experiment.
+
+## Repository guide
+
+| Path | What to look for |
+| --- | --- |
+| [study/tasks.py](study/tasks.py) | Sensor layouts, Bayesian teacher, reward calculation and exact evaluation |
+| [study/policy.py](study/policy.py) · [study/train.py](study/train.py) | Transformer, episode sampling and policy updates |
+| [study/run.py](study/run.py) · [study/report.py](study/report.py) | Experiment runner, per-seed metrics and paired comparisons |
+| [deployment/](deployment/) | Live interface, model export and prediction API |
+| [gpu_results/](gpu_results/) · [study_results/](study_results/) | Separate Tesla T4 and CPU Transformer runs |
+| [rlvb/](rlvb/) · [runs/](runs/) | Smaller NumPy implementation and its three-task demonstration |
+
+<details>
+<summary>Run the lightweight NumPy playground</summary>
+
+This version uses a 3,320-parameter network with a 64-unit hidden layer. It trains and evaluates on the same three tasks, covering 141 reachable observation states. Its scores measure learning on familiar tasks. The transfer results above come from the separate PyTorch experiment.
+
+```sh
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python -m rlvb all --out playground
+```
+
+Open `playground/index.html` to compare the agents or play manually. To run each stage separately, use the following commands.
 
 ```sh
 python -m rlvb train --seed 7 --phases 80 --episodes 144 --samples 24 --out trial
@@ -45,51 +154,18 @@ python -m rlvb evaluate --out trial
 python -m rlvb demo --out trial
 ```
 
-For one learner use `--method em` or `--method grpo` on both train and evaluate. The comparison demo needs both learners and the base model from the same training setup. Each learner produces a NumPy checkpoint, a JSON training log, a configuration and a metrics file. Each phase logs the group count, optimizer steps, KL divergence and mean reward. Every fifth phase and the final phase include exact metrics. Rewards differ between learners and should not be compared directly.
-
-## How the experiment works
-
-All tasks have four equally likely secrets and four deterministic yes/no probes. A probe can be used once. An answer ends the episode, so an episode has at most five turns. Midnight radio uses balanced signal splits, Lost parcel mixes broad and narrow tests, and Greenhouse uses individual sensors. These differences change which probe is valuable and how many observations are needed.
-
-For example, a positive Pulse pair on Midnight radio leaves Aurora and Cobalt. A negative Short wave then rules out Aurora. At the first history a lucky guess of Cobalt gets the same low action score regardless of the real secret. At the second history Cobalt is the only supported answer. This is how the process reward separates early guessing from justified commitment.
-
-| File | Responsibility |
-| --- | --- |
-| `rlvb/worlds.py` | Defines the three tasks, simulator, evidence filtering and public features. Bit 0 represents candidate A, bit 3 represents D. |
-| `rlvb/teacher.py` | Uses dynamic programming to value probes and answers. Forms the stop distribution and gives each complete turn a score. |
-| `rlvb/model.py` | Implements a 3,320-parameter network, the gradient of the joint log likelihood and Adam in NumPy. |
-| `rlvb/train.py` | Collects histories, samples turns, computes GRPO or EM weights, and enforces a phase KL stopping rule. |
-| `rlvb/evaluate.py` | Integrates probabilities of all reachable histories and secrets, without Monte Carlo evaluation noise. |
-| `rlvb/__main__.py` | Runs the experiment, writes checkpoints, and exports the demo using `demo/template.html`. |
-| `tests/test_lab.py` | Checks posterior consistency, teacher probabilities, rewards, gradients, repeatability, learning and checkpoint reloads. |
-
-### Teacher and learner
-
-The teacher filters the uniform prior using the observed probe outcomes. It uses a log answer value of −log(number of possible candidates) for supported answers, and a probe value of log(0.88) plus expected optimal continuation value. The stop probability is a sigmoid of the best answer value minus the best probe value, divided by 0.10. Within each branch a softmax selects the move. A unique candidate forces an answer. Zero-probability moves receive a log score of −200.
-
-The agent inputs are task identity and yes/no observation indicators. Its 64-unit tanh layer predicts one of 15 nonempty candidate sets and then one of eight actions conditional on the selected set. Used probes are masked. A small initial bias favors the matching answer when the statement is a singleton. The policy has no access to the secret, exact posterior, or teacher scores at inference.
-
-Every phase starts with a fixed policy. It gathers episodes, occasionally sampling the teacher's move with probability 0.5 × 0.97^phase. At each visited history it independently samples 24 complete turns from the frozen policy. Both learners update the likelihood of the **whole turn**.
-
-- **GRPO** scores actions by the teacher's log probability. Scores are floored at the group maximum minus 20. Each advantage subtracts the mean score of the other samples at that history. A joint probability ratio with a 0.2 PPO clip controls repeated updates.
-- **EM** adds the teacher log score for the statement's implied decision, averaged over ties, and 0.1 times the sum of a coverage log score and an excess-candidate penalty. The miss penalty is 50. A softmax over rewards at each history gives normalized weights for maximum likelihood.
-
-The optimizer takes up to four steps per phase with learning rate 0.012. A phase ends after a step crosses mean KL(old ‖ new) of 0.05 over collected histories. The joint distribution is small enough to compute this divergence exactly.
-
-## Bundled experiment
-
-All values are expectations over uniformly chosen tasks and secrets under each stochastic policy. Exact belief is the fraction of turns where the stated candidate set matches the evidence. Early answers are episodes ending while multiple candidates are still consistent with the evidence.
+Use `--method em` or `--method grpo` with both training and evaluation for a single learner. The comparison demo requires both learners and the untrained model.
 
 | Seed 7, 80 phases | Accuracy | Early answers | Mean probes | Exact belief |
 | --- | ---: | ---: | ---: | ---: |
 | Untrained | 25.14% | 84.29% | 0.70 | 6.42% |
-| RLVB · GRPO | 99.97% | 0.04% | 2.08 | 25.66% |
-| RLVB · EM | 99.88% | 0.16% | 2.08 | 99.84% |
+| GRPO | 99.97% | 0.04% | 2.08 | 25.66% |
+| EM | 99.88% | 0.16% | 2.08 | 99.84% |
 
-The action-only agent can choose a useful move even when its stated belief is inaccurate. In this experiment both the learning rule and the reward differ between GRPO and EM, so the comparison cannot isolate the effect of either change. Try a new seed in a separate folder to check stability.
+An early answer leaves multiple candidates consistent with the evidence. Here GRPO uses action scores alone and EM also scores the belief. The Transformer study tests both reward choices with each learner.
 
-### Scope and attribution
+</details>
 
-This educational implementation follows the equations and ideas in Sin et al., [Lazy Agents Answer Against Their Own Beliefs](https://arxiv.org/abs/2611.32884v2), especially sections 3.2–3.4 and appendices B and C. The [authors' project](https://github.com/declare-lab/RLVB) served as reference only. All task designs, implementation, illustrations and training artifacts here were created independently for this CPU project.
+## Research background
 
-The original paper studies large vision-language agents. This project uses a finite statement vocabulary, a small network trained from random initialization, Bayes-optimal answer reliability, and full-horizon planning. There is no free-form reasoning generator. Evaluation covers the same three small tasks used in training, with 141 distinct public states across them. The results measure learning on these tasks only. They do not establish transfer or reproduce the paper's benchmark scores.
+This independent implementation draws on [Sin et al., *Lazy Agents Answer Against Their Own Beliefs*](https://arxiv.org/abs/2611.32884v2). The [authors’ repository](https://github.com/declare-lab/RLVB) served as a reference. Evidence Lab uses original sensor tasks and small models trained from scratch. The reported results belong to this project. See the [experimental protocol](RESEARCH.md) for the design and limitations.
