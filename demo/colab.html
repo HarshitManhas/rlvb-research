@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RLVB · Open in Colab</title>
+<style>
+body{margin:0;background:#f4f6f3;color:#172b30;font:16px/1.55 system-ui,sans-serif}
+main{max-width:730px;margin:5vh auto;padding:20px}
+article{background:white;border:1px solid #dbe2e0;border-radius:18px;padding:clamp(16px,4vw,34px)}
+h1{font-size:clamp(25px,5vw,35px);letter-spacing:-1px;line-height:1.2;margin:12px 0}
+b,small{color:#006c59}small{letter-spacing:1.2px;font-weight:700}
+button,a{display:inline-block;background:#006c59;color:#fff;font:600 15px system-ui;padding:12px 16px;border-radius:9px;text-decoration:none;border:0;cursor:pointer}
+a{background:#e2f1ec;color:#006c59}
+li{margin:14px 0}ol{padding-left:20px}p{color:#4c656a}
+details{margin-top:20px}summary{font-weight:600;cursor:pointer}
+textarea{box-sizing:border-box;width:100%;height:200px;font-size:13px;border:1px solid #ccd7d4;padding:12px;border-radius:8px}
+</style>
+<main><article>
+<small>RLVB · TRANSFER STUDY</small>
+<h1>Run the experiment in Google Colab</h1>
+<p id="info">Loading the notebook…</p>
+<ol>
+<li>Save the notebook to your device.<p><button id="save">Download RLVB_GPU.ipynb</button></p></li>
+<li>In Google Colab, choose <strong>File → Upload notebook</strong> and select the downloaded file.<p><a href="https://colab.research.google.com/" target="_blank" rel="noreferrer">Open Google Colab ↗</a></p></li>
+<li>Select <strong>Runtime → Change runtime type → T4 GPU</strong> if available for free. Then choose <strong>Runtime → Run all</strong>.</li>
+</ol>
+<details><summary>Download blocked? Copy the code instead</summary>
+<p>Open a blank Colab notebook with a GPU runtime. Copy the code below into one code cell and run it. It includes the full training experiment and downloads its results.</p>
+<p><button id="copy">Copy Python code</button></p>
+<textarea readonly aria-label="Experiment code" id="code"></textarea></details>
+<details><summary>Preview notebook cells</summary><div id="preview"></div></details>
+</article></main>
+<script>
+const raw=atob("NOTEBOOK_BASE64");
+const bytes=Uint8Array.from(raw, c=>c.charCodeAt(0));
+const notebook=JSON.parse(new TextDecoder().decode(bytes));
+const code=notebook.cells.filter(c=>c.cell_type==='code').map(c=>c.source.join('')).join('\n\n');
+document.getElementById("info").textContent=notebook.cells.length+" cells · "+(bytes.length/1024).toFixed(1)+" KB · Includes the source and all task definitions.";
+document.getElementById("save").onclick=()=>{
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([bytes],{type:"application/x-ipynb+json"}));
+ a.download="RLVB_GPU.ipynb";document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+};
+const field=document.getElementById("code");
+field.value=code;
+document.getElementById("copy").onclick=async e=>{
+ try{await navigator.clipboard.writeText(code);e.target.textContent="Copied"}
+ catch{field.focus();field.select();e.target.textContent="Code selected · Copy manually"}
+};
+for(const c of notebook.cells){
+ const item=document.createElement(c.cell_type==='code'?'textarea':'p');
+ item.textContent=c.source.join('');item.readOnly=true;
+ document.getElementById("preview").appendChild(item);
+}
+</script>
+</html>

@@ -1,0 +1,26 @@
+{
+  "device": "cpu",
+  "gpu": null,
+  "torch": "2.15.0+cpu",
+  "cuda": null,
+  "python": "3.12.14",
+  "numpy": "2.5.5",
+  "phases": 120,
+  "batch": 96,
+  "group": 24,
+  "seeds": [
+    7,
+    17,
+    27,
+    37,
+    47
+  ],
+  "methods": [
+    "reinforce",
+    "grpo",
+    "grpo_line",
+    "em",
+    "em_line"
+  ],
+  "parameters": 9032
+}

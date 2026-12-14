@@ -1,0 +1,15 @@
+{
+  "checkpoints": 30,
+  "phases": 3000,
+  "metric_rows": 240,
+  "summary_rows": 468,
+  "max_absolute_error": {
+    "discounted": 2.473253648993534e-06,
+    "accuracy": 5.606517468947914e-06,
+    "probes": 3.108150098762863e-05,
+    "belief_mse": 8.287966908937516e-06,
+    "exact": 5.716870231986526e-06,
+    "uncertain": 1.1342577479228622e-05,
+    "oracle": 0.0
+  }
+}
