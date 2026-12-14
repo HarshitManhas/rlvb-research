@@ -1,6 +1,6 @@
-# RLVB Evidence Lab
+# Reinforcement Learning with Verifiable Beliefs (RLVB)
 
-**Can an agent give the right answer while misreading the evidence?** This project uses reinforcement learning with verifiable beliefs (RLVB) to study when an agent should gather more information, when it should answer, and whether it can accurately report what it knows.
+**Can an agent give the right answer while misreading the evidence?** This project uses RLVB to study when an agent should gather more information, when it should answer, and whether it can accurately report what it knows.
 
 [Try the live demo](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/) · [Explore the results](https://rlvb-evidence-lab.shimmeringflea64.chatgpt.site/results/) · [Read the report](gpu_results/report.pdf) · [Colab notebook](RLVB_GPU.ipynb) · [Use the prediction API](deployment/README.md)
 
