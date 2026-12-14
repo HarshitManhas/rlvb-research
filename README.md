@@ -165,7 +165,3 @@ Use `--method em` or `--method grpo` with both training and evaluation for a sin
 An early answer leaves multiple candidates consistent with the evidence. Here GRPO uses action scores alone and EM also scores the belief. The Transformer study tests both reward choices with each learner.
 
 </details>
-
-## Research background
-
-This independent implementation draws on [Sin et al., *Lazy Agents Answer Against Their Own Beliefs*](https://arxiv.org/abs/2611.32884v2). The [authors’ repository](https://github.com/declare-lab/RLVB) served as a reference. Evidence Lab uses original sensor tasks and small models trained from scratch. The reported results belong to this project. See the [experimental protocol](RESEARCH.md) for the design and limitations.
